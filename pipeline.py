@@ -2,10 +2,15 @@ from pathlib import Path
 import pandas as pd
 import shutil
 import sqlite3
+import logging
 
 DROP = Path("drop")
 REJECTED = Path("rejected")
 db = Path("pipeline.db")
+PROCESSED = Path("processed")
+LOGS = Path("logs")
+logging.basicConfig(filename=LOGS / "pipeline.log", level=logging.INFO,
+                    format="%(asctime)s - %(levelname)s - %(message)s")
 
 
 EXPECTED_COLUMNS = {
@@ -52,6 +57,7 @@ for file in DROP.glob("*.csv"):
     problems = validate(df, file.stem)
     if problems:
         print(file.name, "FAILED:", problems)
+        logging.warning(f"{file.name} rejected: {problems}")
         shutil.move(str(file), REJECTED / file.name)
         (REJECTED / file.stem + ".reason.txt").write_text("\n".join(problems))
     else:
@@ -59,6 +65,9 @@ for file in DROP.glob("*.csv"):
         cleaned.to_sql(file.stem, conn, if_exists="replace", index=False)
         print(file.name, "loaded,", len(df), "rows -->",
               len(cleaned), "after cleaning")
+        logging.info(
+            f"{file.name} loaded: {len(df)} rows --> {len(cleaned)} after cleaning")
+        shutil.move(str(file), PROCESSED / file.name)
 
 for table in EXPECTED_COLUMNS:
     count = pd.read_sql(f"SELECT COUNT(*) AS n FROM {table}", conn)["n"][0]
