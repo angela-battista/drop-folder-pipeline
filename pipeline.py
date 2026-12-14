@@ -1,9 +1,12 @@
 from pathlib import Path
 import pandas as pd
 import shutil
+import sqlite3
 
 DROP = Path("drop")
 REJECTED = Path("rejected")
+db = Path("pipeline.db")
+
 
 EXPECTED_COLUMNS = {
     "customers": ["customer_id", "customer_name", "email_domain", "signup_date", "region"],
@@ -43,6 +46,7 @@ def clean(df, table_name):
     return df
 
 
+conn = sqlite3.connect(db)
 for file in DROP.glob("*.csv"):
     df = pd.read_csv(file)
     problems = validate(df, file.stem)
@@ -52,4 +56,12 @@ for file in DROP.glob("*.csv"):
         (REJECTED / file.stem + ".reason.txt").write_text("\n".join(problems))
     else:
         cleaned = clean(df, file.stem)
-        print(file.name, "PASSED:", len(cleaned), "rows -->", "after cleaning")
+        cleaned.to_sql(file.stem, conn, if_exists="replace", index=False)
+        print(file.name, "loaded,", len(df), "rows -->",
+              len(cleaned), "after cleaning")
+
+for table in EXPECTED_COLUMNS:
+    count = pd.read_sql(f"SELECT COUNT(*) AS n FROM {table}", conn)["n"][0]
+    print(table, "table has", count, "rows")
+
+conn.close()
