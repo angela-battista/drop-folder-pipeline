@@ -1,16 +1,59 @@
-# Drop-Folder Pipeline – Roadmap
-A python script watches a drop folder. When a CSV file lands there, the script checks it, sorts it into processed or rejected folders, loads completed files into a SQLite database, and writes a log line for all steps. 
+# Drop-Folder Data Pipeline
+A Python script checks a drop folder each time it is run. When a CSV file lands there, the script checks it, sorts it into processed or rejected folders, loads completed files into a SQLite database, and writes a log line for all steps. 
 
-# E-commerce Data Integrity Investigation
-An investigation of a four-table synthetic e-commerce dataset (customers, orders, order items, returns) for data quality and integrity problems. The same investigation is done twice, once in **SQL Server (T-SQL)** and once in **Python (pandas)**, so the two approaches can be compared.
+**Status:** Stages 1–7 complete. 
 
-## Seven Stages (1–5 complete)
+## How it works
+
+1. **Extract:** Finds CSV files in drop folder and reads each one into pandas. 
+2. **Validate:** Checks if file name is known; if the file contains rows; if the required columns are present.
+3. **Clean:** Check & remove duplicates. Standardize data:
+    - convert dates
+    - fill missing customer IDs with 0
+    - standardize region names
+    - remove duplicate rows
+4. **Load:** Cleaned tables are loaded into a SQLite database.
+5. **Log and archive:** Writes a log file containing steps processed. Processed files are moved to processed folder.
+ 
+## Folder structure
+
+- `drop/` folder to check for new files before processing
+- `processed/` folder that contains cleaned and processed files
+- `rejected/` folder to contain rejected files and the reasons why they are rejected
+- `logs/` folder for logs that show each step processed
+- `sample_data/` folder that contains original data
+
+## How to run it
+
+    1. Download or clone this repository
+    2. Install Python 3 and pandas (`pip install pandas`)
+    2. Copy the CSV files from `sample_data/` folder into `drop/` folder
+    3. In a terminal from the project folder, run `python pipeline.py`
+    4. Check the results:
+        - `pipeline.db` is the SQLite database with the cleaned tables
+        - `logs/pipeline.log` shows what happened
+        - Processed files move to `processed/`. Bad files move to `rejected/`, with a description
 
 
-| 1 | Set up the project. | Create the folders (drop, processed, rejected, logs, and sample_data). Open in VS code, start Git, make first commit and push to GitHub. |
-| 2 | Extract | Write a script that finds the CSV files in drop folder and reads each one into pandas. |
-| 3 | Validate | Check for nulls, duplicates and types. If a file fails, it is moved to a rejected folder with a status |
-| 4 | Transform | Clean the passing files: standardize dates and text, fix a known casing issue. |
-| 5 | Load - Cleaned tables are loaded into a SQLite database |
-| 6 | Log and archive |
+## What it rejects, and why
 
+Files will be checked for the correct file name otherwise it will be rejected: FAILED: ['unknown file name']
+Files will be checked if empty. If empty, it will be rejected as such and will not be processed: FAILED: ['file has no rows']
+Files are validated for the correct columns and if the columns do not match, the file will be rejected: FAILED: ['missing columns']
+
+## Decisions I made
+
+- Files are checked for correct naming before processing, otherwise the file will be rejected.
+- Empty files get rejected and are not processed.
+- If columns headers are missing or incorrect, a file will not be processed.
+- 25 orders contained a null customer ID. I decided to not delete them due to the fact that the order could be valid. Instead I set the customer number to 0 so they are flagged for review. A null customer number could indicate there is an error in the new customer creation process, or the online order system could allow for an order without being a customer.
+
+
+## Limitations and what I'd improve
+
+- Check each table with most current file before processing. Currently a file history is not created.
+- Currently duplicate files are not checked
+
+## About the data
+
+All data is synthetic. I had Claude AI create the sample data for me
